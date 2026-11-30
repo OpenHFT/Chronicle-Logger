@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.beans.PropertyDescriptor;
 import java.lang.reflect.Method;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
@@ -29,13 +30,16 @@ public class LogAppenderConfig {
             "rollCycle"
     };
 
-    /** Size in bytes of each queue data block. */
+    /** Size in bytes of each queue data block; zero or less keeps the queue builder default. */
     private int blockSize;
 
-    /** Capacity in bytes of the queue write buffer. */
+    /** Capacity in bytes of the queue write buffer; zero or less keeps the queue builder default. */
     private long bufferCapacity;
 
-    /** Name of the {@link RollCycles} to use when rolling files. */
+    /**
+     * Name of the {@link RollCycles} to use when rolling files, ignoring case;
+     * {@code null} keeps the queue builder default.
+     */
     private String rollCycle;
 
     public LogAppenderConfig() {
@@ -72,18 +76,28 @@ public class LogAppenderConfig {
     /**
      * Builds a queue at {@code path} using this configuration.
      *
+     * <p>A {@code blockSize} or {@code bufferCapacity} of zero or less, and a
+     * {@code null} roll cycle, leave the {@link SingleChronicleQueueBuilder}
+     * default in place. Wire type and roll cycle names ignore case in every
+     * locale.</p>
+     *
      * @param path directory for the queue
-     * @param wireType name of the wire format or {@code null} for binary
+     * @param wireType name of the {@link WireType}, ignoring case, or {@code null} for {@link WireType#BINARY_LIGHT}
      * @return the configured queue
+     * @throws IllegalArgumentException if {@code wireType} or the roll cycle does not name a constant
      */
     public ChronicleQueue build(String path, String wireType) {
-        WireType wireTypeEnum = wireType != null ? WireType.valueOf(wireType.toUpperCase()) : WireType.BINARY_LIGHT;
+        WireType wireTypeEnum = wireType != null
+                ? WireType.valueOf(wireType.trim().toUpperCase(Locale.ROOT))
+                : WireType.BINARY_LIGHT;
         SingleChronicleQueueBuilder builder = ChronicleQueue.singleBuilder(path)
-                .wireType(wireTypeEnum)
-                .blockSize(blockSize)
-                .bufferCapacity(bufferCapacity);
+                .wireType(wireTypeEnum);
+        if (blockSize > 0)
+            builder.blockSize(blockSize);
+        if (bufferCapacity > 0)
+            builder.bufferCapacity(bufferCapacity);
         if (rollCycle != null)
-            builder.rollCycle(RollCycles.valueOf(rollCycle));
+            builder.rollCycle(RollCycles.valueOf(rollCycle.trim().toUpperCase(Locale.ROOT)));
         return builder.build();
     }
 

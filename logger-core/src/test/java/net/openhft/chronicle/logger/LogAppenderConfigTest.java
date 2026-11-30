@@ -1,0 +1,94 @@
+/*
+ * Copyright 2013-2026 chronicle.software; SPDX-License-Identifier: Apache-2.0
+ */
+package net.openhft.chronicle.logger;
+
+import net.openhft.chronicle.core.OS;
+import net.openhft.chronicle.core.io.IOTools;
+import net.openhft.chronicle.core.util.Time;
+import net.openhft.chronicle.queue.ChronicleQueue;
+import net.openhft.chronicle.queue.RollCycles;
+import net.openhft.chronicle.queue.impl.single.SingleChronicleQueue;
+import net.openhft.chronicle.wire.WireType;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Locale;
+import java.util.Properties;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Regression tests for {@link LogAppenderConfig#build(String, String)}.
+ */
+class LogAppenderConfigTest {
+
+    private static final Locale TURKISH = Locale.forLanguageTag("tr-TR");
+
+    String basePath;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        Path path = Paths.get(OS.getTarget(), "log-appender-config-" + Time.uniqueId());
+        Files.createDirectories(path);
+        this.basePath = path.toString();
+    }
+
+    @AfterEach
+    void cleanup() {
+        IOTools.deleteDirWithFiles(this.basePath);
+    }
+
+    @Test
+    void unsetBlockSizeKeepsBuilderDefault() {
+        LogAppenderConfig config = new LogAppenderConfig();
+        config.setProperties(new Properties(), "chronicle.logger.root.cfg.");
+        long expected = ChronicleQueue.singleBuilder(basePath + "/expected").blockSize();
+
+        try (ChronicleQueue queue = config.build(basePath + "/unset", null)) {
+            assertEquals(expected, ((SingleChronicleQueue) queue).blockSize());
+        }
+    }
+
+    @Test
+    void explicitBlockSizeIsStillApplied() {
+        LogAppenderConfig config = new LogAppenderConfig();
+        config.setBlockSize(1 << 20);
+        long expected = ChronicleQueue.singleBuilder(basePath + "/expected").blockSize(1 << 20).blockSize();
+
+        try (ChronicleQueue queue = config.build(basePath + "/explicit", null)) {
+            assertEquals(expected, ((SingleChronicleQueue) queue).blockSize());
+        }
+    }
+
+    @Test
+    void rollCycleIsCaseInsensitive() {
+        LogAppenderConfig config = new LogAppenderConfig();
+        config.setRollCycle("fast_hourly");
+
+        try (ChronicleQueue queue = config.build(basePath + "/roll", null)) {
+            assertEquals(RollCycles.FAST_HOURLY, queue.rollCycle());
+        }
+    }
+
+    @Test
+    void wireTypeAndRollCycleParseUnderTurkishLocale() {
+        Locale original = Locale.getDefault();
+        Locale.setDefault(TURKISH);
+        try {
+            LogAppenderConfig config = new LogAppenderConfig();
+            config.setRollCycle("fast_daily");
+
+            try (ChronicleQueue queue = config.build(basePath + "/tr", "binary_light")) {
+                assertEquals(WireType.BINARY_LIGHT, queue.wireType());
+                assertEquals(RollCycles.FAST_DAILY, queue.rollCycle());
+            }
+        } finally {
+            Locale.setDefault(original);
+        }
+    }
+}
