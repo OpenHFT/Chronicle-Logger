@@ -74,7 +74,7 @@ class ChronicleCliToolsTest {
     }
 
     @Test
-    void chroniCatPrintsStackTraceWhenWireTypeMissing() throws UnsupportedEncodingException {
+    void chroniCatPrintsUsageWhenWireTypeMissing() throws UnsupportedEncodingException {
         PrintStream originalErr = System.err;
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         System.setErr(new PrintStream(err));
@@ -84,7 +84,7 @@ class ChronicleCliToolsTest {
             System.setErr(originalErr);
         }
         String output = err.toString("UTF-8");
-        assertTrue(output.contains("ArrayIndexOutOfBoundsException"));
+        assertTrue(output.contains("Usage: ChroniCat"), output);
     }
 
     @Test

@@ -31,18 +31,13 @@ public final class ChroniTail {
      */
     public static void main(String[] args) {
         try {
-
-            if (args.length >= 1) {
-                int i = 0;
-                final WireType wt;
-                if ("-w".equals(args[i++])) {
-                    wt = WireType.valueOf(args[i++].trim().toUpperCase(Locale.ROOT));
-                } else {
-                    wt = WireType.BINARY_LIGHT;
-                }
-
-                ChronicleLogReader reader = new ChronicleLogReader(args[i].trim(), wt);
-
+            boolean hasWireType = args.length > 0 && "-w".equals(args[0]);
+            int pathIndex = hasWireType ? 2 : 0;
+            if (args.length == pathIndex + 1) {
+                WireType wireType = hasWireType
+                        ? WireType.valueOf(args[1].trim().toUpperCase(Locale.ROOT))
+                        : WireType.BINARY_LIGHT;
+                ChronicleLogReader reader = new ChronicleLogReader(args[pathIndex].trim(), wireType);
                 reader.processLogs(ChronicleLogReader::printf, true);
 
             } else {
