@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -76,6 +77,22 @@ class LoggerTailArgumentsTest {
         assertTrue(result.returned, "ChroniTail -w should return");
         assertTrue(result.err.contains("Usage: ChroniTail"), result.err);
         assertFalse(result.err.contains("ArrayIndexOutOfBoundsException"), result.err);
+    }
+
+    @Test
+    void explicitWireTypeOpensARealQueueUnderTurkishLocale() throws Exception {
+        Path log = Files.createTempDirectory("chroni-tail-locale");
+        Locale original = Locale.getDefault();
+        try {
+            writeRecord(log, "selected type {} {}");
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            String[] args = {"-w", "binary_light", log.toString()};
+            CliResult result = runCli(ChroniTail::main, args, "selected type lhs rhs");
+            assertTrue(result.out.contains("selected type lhs rhs"), result.err);
+        } finally {
+            Locale.setDefault(original);
+            IOTools.deleteDirWithFiles(log.toString());
+        }
     }
 
     private static void writeRecord(Path queuePath, String message) throws IOException {
