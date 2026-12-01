@@ -37,7 +37,7 @@ public class LogAppenderConfig {
     private long bufferCapacity;
 
     /**
-     * Name of the {@link RollCycles} to use when rolling files, ignoring case;
+     * Name of a roll cycle registered with {@link RollCycles#all()}, ignoring case.
      * {@code null} keeps the queue builder default.
      */
     private String rollCycle;
@@ -84,7 +84,7 @@ public class LogAppenderConfig {
      * @param path directory for the queue
      * @param wireType name of the {@link WireType}, ignoring case, or {@code null} for {@link WireType#BINARY_LIGHT}
      * @return the configured queue
-     * @throws IllegalArgumentException if {@code wireType} or the roll cycle does not name a constant
+     * @throws IllegalArgumentException if {@code wireType} or the roll cycle does not name a registered value
      */
     public ChronicleQueue build(String path, String wireType) {
         WireType wireTypeEnum = wireType != null
@@ -97,7 +97,7 @@ public class LogAppenderConfig {
         if (bufferCapacity > 0)
             builder.bufferCapacity(bufferCapacity);
         if (rollCycle != null)
-            builder.rollCycle(RollCycles.valueOf(rollCycle.trim().toUpperCase(Locale.ROOT)));
+            builder.rollCycle(RollCycles.valueOfEnum(rollCycle.trim().toUpperCase(Locale.ROOT)));
         return builder.build();
     }
 

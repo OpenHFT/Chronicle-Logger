@@ -7,7 +7,11 @@ import net.openhft.chronicle.core.OS;
 import net.openhft.chronicle.core.io.IOTools;
 import net.openhft.chronicle.core.util.Time;
 import net.openhft.chronicle.queue.ChronicleQueue;
+import net.openhft.chronicle.queue.RollCycle;
 import net.openhft.chronicle.queue.RollCycles;
+import net.openhft.chronicle.queue.rollcycles.LargeRollCycles;
+import net.openhft.chronicle.queue.rollcycles.LegacyRollCycles;
+import net.openhft.chronicle.queue.rollcycles.SparseRollCycles;
 import net.openhft.chronicle.queue.impl.single.SingleChronicleQueue;
 import net.openhft.chronicle.wire.WireType;
 import org.junit.jupiter.api.AfterEach;
@@ -97,6 +101,25 @@ class LogAppenderConfigTest {
         config.setProperty("blockSize", "2147483648");
         assertEquals(1024, config.getBlockSize());
         assertEquals(8192, config.getBufferCapacity());
+    }
+
+    @Test
+    void registeredDailyCyclesRetainTheirQueueLayouts() {
+        for (RollCycle cycle : new RollCycle[]{LegacyRollCycles.DAILY, LargeRollCycles.LARGE_DAILY, SparseRollCycles.SMALL_DAILY}) {
+            String name = ((Enum<?>) cycle).name();
+            LogAppenderConfig config = new LogAppenderConfig();
+            config.setRollCycle(" " + name.toLowerCase(Locale.ROOT) + " ");
+            try (ChronicleQueue queue = config.build(basePath + "/" + name, null)) {
+                assertSame(cycle, queue.rollCycle(), name);
+            }
+        }
+    }
+
+    @Test
+    void unknownRollCycleStillFails() {
+        LogAppenderConfig config = new LogAppenderConfig();
+        config.setRollCycle("unknown_daily");
+        assertThrows(IllegalArgumentException.class, () -> config.build(basePath + "/unknown", null));
     }
 
     @Test
