@@ -40,6 +40,27 @@ class Slf4jChronicleConfigurationTest extends Slf4jTestBase {
     }
 
     @Test
+    void paddedRootAndNamedLevelsSelectTheDeclaredSeverity() {
+        Properties values = new Properties();
+        values.setProperty("chronicle.logger.root.level", " InFo\t");
+        values.setProperty("chronicle.logger.orders.level", "\tWarn ");
+        ChronicleLogConfig config = ChronicleLogConfig.load(values);
+        assertEquals(ChronicleLogLevel.INFO, config.getLevel("other"));
+        assertEquals(ChronicleLogLevel.WARN, config.getLevel("orders"));
+    }
+
+    @Test
+    void unknownAndAbsentLevelsKeepTheirExistingContracts() {
+        Properties values = new Properties();
+        values.setProperty("chronicle.logger.orders.level", " verbose ");
+        ChronicleLogConfig config = ChronicleLogConfig.load(values);
+        assertThrows(IllegalArgumentException.class, () -> config.getLevel("orders"));
+        assertThrows(IllegalArgumentException.class, () -> config.getLevel("orders", ChronicleLogLevel.DEBUG));
+        assertNull(config.getLevel("other"));
+        assertEquals(ChronicleLogLevel.DEBUG, config.getLevel("other", ChronicleLogLevel.DEBUG));
+    }
+
+    @Test
     void testLoadConfig() {
         final Properties properties = new Properties();
         properties.setProperty("chronicle.logger.root.cfg.blockSize", "256");
