@@ -131,7 +131,7 @@ public class ChronicleLogReader {
                     }
                 }
                 Object[] args = argsL.toArray(new Object[0]);
-                processor.process(timestamp, level, threadName, loggerName, message, th, args);
+                processor.process(timestamp, level, loggerName, threadName, message, th, args);
             }
         }
     }
