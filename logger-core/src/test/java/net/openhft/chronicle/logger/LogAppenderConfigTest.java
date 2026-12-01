@@ -14,9 +14,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -63,6 +65,38 @@ class LogAppenderConfigTest {
         try (ChronicleQueue queue = config.build(basePath + "/explicit", null)) {
             assertEquals(expected, ((SingleChronicleQueue) queue).blockSize());
         }
+    }
+
+    @Test
+    void blockSizeFromPaddedFileValueReachesTheQueue() throws Exception {
+        Path file = Paths.get(basePath, "logger.properties");
+        Files.write(file, Collections.singletonList("chronicle.logger.root.cfg.blockSize=1048576 \t"),
+                StandardCharsets.ISO_8859_1);
+        LogAppenderConfig config = ChronicleLogConfig.load(file.toString()).getAppenderConfig();
+        assertEquals(1 << 20, config.getBlockSize());
+        long expected = ChronicleQueue.singleBuilder(basePath + "/expected").blockSize(1 << 20).blockSize();
+        try (ChronicleQueue queue = config.build(basePath + "/padded", null)) {
+            assertEquals(expected, ((SingleChronicleQueue) queue).blockSize());
+        }
+    }
+
+    @Test
+    void bufferCapacityAcceptsPaddedLongs() {
+        LogAppenderConfig config = new LogAppenderConfig();
+        config.setProperty("bufferCapacity", "\t 3000000000 ");
+        assertEquals(3_000_000_000L, config.getBufferCapacity());
+    }
+
+    @Test
+    void malformedNumericSettingsPreserveThePriorValues() {
+        LogAppenderConfig config = new LogAppenderConfig();
+        config.setBlockSize(1024);
+        config.setBufferCapacity(8192);
+        config.setProperty("blockSize", "1m");
+        config.setProperty("bufferCapacity", "  ");
+        config.setProperty("blockSize", "2147483648");
+        assertEquals(1024, config.getBlockSize());
+        assertEquals(8192, config.getBufferCapacity());
     }
 
     @Test

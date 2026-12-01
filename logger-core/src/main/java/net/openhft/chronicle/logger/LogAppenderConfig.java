@@ -121,7 +121,8 @@ public class LogAppenderConfig {
     }
 
     /**
-     * Sets a single property by reflection. Unknown properties are ignored.
+     * Sets a single property by reflection. Leading and trailing whitespace is ignored for numeric values.
+     * Unknown properties are ignored.
      */
     public void setProperty(@NotNull final String propName, final String propValue) {
         try {
@@ -133,10 +134,10 @@ public class LogAppenderConfig {
                 return;
             }
             if (type == int.class) {
-                method.invoke(this, Integer.parseInt(propValue));
+                method.invoke(this, Integer.parseInt(propValue.trim()));
 
             } else if (type == long.class) {
-                method.invoke(this, Long.parseLong(propValue));
+                method.invoke(this, Long.parseLong(propValue.trim()));
 
             } else if (type == boolean.class) {
                 method.invoke(this, Boolean.parseBoolean(propValue));
