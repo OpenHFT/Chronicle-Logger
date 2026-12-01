@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * Writes log entries to a {@link ChronicleQueue}.
@@ -21,7 +22,8 @@ import java.util.Arrays;
 public class DefaultChronicleLogWriter implements ChronicleLogWriter {
 
     private static final ThreadLocal<Boolean> REENTRANCY_FLAG = ThreadLocal.withInitial(() -> false);
-    private static final ThreadLocal<SimpleDateFormat> tsFormatter = ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS"));
+    // Locale.ROOT keeps the ISO calendar and ASCII digits whatever the default locale
+    private static final ThreadLocal<SimpleDateFormat> tsFormatter = ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT));
 
     private final ChronicleQueue cq;
 

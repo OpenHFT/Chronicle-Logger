@@ -17,6 +17,7 @@ import org.slf4j.helpers.MessageFormatter;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Utility class that sequentially reads log entries from a Chronicle Queue.
@@ -24,7 +25,8 @@ import java.util.List;
  * The reader forms the basis of tools that tail or print Chronicle logs.
  */
 public class ChronicleLogReader {
-    private static final SimpleDateFormat tsFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS");
+    // Locale.ROOT keeps the ISO calendar and ASCII digits whatever the default locale
+    private static final SimpleDateFormat tsFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT);
     private final ChronicleQueue cq;
 
     /**
