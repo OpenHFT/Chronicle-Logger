@@ -70,7 +70,7 @@ public class ChronicleLogConfig {
 
     /**
      * Builds a configuration from the supplied properties.
-     * Placeholders are resolved in the same manner as when reading from a file.
+     * Supply final property values here. File-based placeholder expansion is available through {@link #load(String)}.
      *
      * @param properties key value pairs following the chronicle logger scheme
      * @return parsed configuration

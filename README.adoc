@@ -77,9 +77,10 @@ Intel Core i7-6700K
 
 == Bindings
 
-All config files for bindings support limited variable interpolation where the variables are replaced with the corresponding values from the same configuration file or the system properties.
-We have one predefined variable, `pid`, so `${pid}`  will be replaced by current process id.
-System properties have the precedence in placeholder replacement so they can be overridden.
+When loading a configuration file, `${name}` uses the value in that file first.
+If the file has no such key, the loader looks up the JVM system property of the same name.
+The predefined `${pid}` expands to the current process ID.
+Applications that call `ChronicleLogConfig.load(Properties)` directly supply the final property values.
 
 The following can be configured for each logger:
 
@@ -140,7 +141,7 @@ The default configuration is build using properties with `chronicle.logger.root`
 chronicle.base                        = ${java.io.tmpdir}/chronicle-logs/${pid}
 
 # logger : default
-chronicle.logger.root.path            = ${slf4j.chronicle.base}/main
+chronicle.logger.root.path            = ${chronicle.base}/main
 chronicle.logger.root.level           = debug
 
 # optional tweaks
@@ -148,7 +149,7 @@ chronicle.logger.root.cfg.bufferCapacity = 128
 chronicle.logger.root.cfg.blockSize      = 256
 
 # logger : L1
-chronicle.logger.L1.path              = ${slf4j.chronicle.base}/L1
+chronicle.logger.L1.path              = ${chronicle.base}/L1
 chronicle.logger.L1.level             = info
 ----
 
