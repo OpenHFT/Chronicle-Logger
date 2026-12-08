@@ -3,6 +3,7 @@
  */
 package net.openhft.chronicle.logger;
 
+import net.openhft.chronicle.core.Jvm;
 import net.openhft.chronicle.queue.ChronicleQueue;
 import net.openhft.chronicle.queue.RollCycles;
 import net.openhft.chronicle.queue.impl.single.SingleChronicleQueueBuilder;
@@ -121,8 +122,10 @@ public class LogAppenderConfig {
     }
 
     /**
-     * Sets a single property by reflection. Leading and trailing whitespace is ignored for numeric values.
-     * Unknown properties are ignored.
+     * Sets a single property by reflection. Leading and trailing whitespace is ignored for numeric
+     * and boolean values. Boolean values accept {@code true/t/yes/y/on/1} and
+     * {@code false/f/no/n/off/0} (case-insensitive); unrecognised boolean or malformed numeric
+     * values emit a warning and keep the prior value. Unknown properties are ignored.
      */
     public void setProperty(@NotNull final String propName, final String propValue) {
         try {
@@ -140,14 +143,43 @@ public class LogAppenderConfig {
                 method.invoke(this, Long.parseLong(propValue.trim()));
 
             } else if (type == boolean.class) {
-                method.invoke(this, Boolean.parseBoolean(propValue));
+                final Boolean parsed = parseBooleanValue(propValue);
+                if (parsed == null) {
+                    Jvm.warn().on(getClass(), "Unable to parse boolean property '" + propName
+                            + "'='" + propValue + "'; keeping default");
+                    return;
+                }
+                method.invoke(this, parsed);
 
             } else if (type == String.class) {
                 method.invoke(this, propValue);
             }
         } catch (Exception e) {
-            System.err.printf("Unable to set property '%s' to '%s': %s%n",
-                    propName, propValue, e.getMessage());
+            Jvm.warn().on(getClass(), "Unable to set property '" + propName
+                    + "' to '" + propValue + "': " + e.getMessage());
+        }
+    }
+
+    @Nullable
+    static Boolean parseBooleanValue(@NotNull final String propValue) {
+        final String normalized = propValue.trim().toLowerCase(Locale.ROOT);
+        switch (normalized) {
+            case "true":
+            case "t":
+            case "yes":
+            case "y":
+            case "on":
+            case "1":
+                return Boolean.TRUE;
+            case "false":
+            case "f":
+            case "no":
+            case "n":
+            case "off":
+            case "0":
+                return Boolean.FALSE;
+            default:
+                return null;
         }
     }
 }
