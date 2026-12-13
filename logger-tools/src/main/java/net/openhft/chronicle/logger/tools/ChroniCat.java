@@ -45,8 +45,9 @@ public final class ChroniCat {
                     exit(1);
                     return;
                 }
-                ChronicleLogReader reader = new ChronicleLogReader(path, wireType);
-                reader.processLogs(ChronicleLogReader::printf, false);
+                try (ChronicleLogReader reader = new ChronicleLogReader(path, wireType)) {
+                    reader.processLogs(ChronicleLogReader::printf, false);
+                }
 
             } else {
                 System.err.println("\nUsage: ChroniCat [-w <wireType>] <path>");

@@ -24,7 +24,12 @@ import java.util.Locale;
  * Each entry is parsed and forwarded to a {@link ChronicleLogProcessor}.
  * The reader forms the basis of tools that tail or print Chronicle logs.
  */
-public class ChronicleLogReader {
+public class ChronicleLogReader implements AutoCloseable {
+    @Override
+    public void close() {
+        cq.close();
+    }
+
     // Locale.ROOT keeps the ISO calendar and ASCII digits whatever the default locale
     private static final SimpleDateFormat tsFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT);
     private final ChronicleQueue cq;
@@ -91,47 +96,48 @@ public class ChronicleLogReader {
      * @param waitForIt if {@code true} wait for new data when the end is reached
      */
     public void processLogs(@NotNull ChronicleLogProcessor processor, boolean waitForIt) {
-        ExcerptTailer tailer = cq.createTailer();
-        for (; ; ) {
-            try (DocumentContext dc = tailer.readingDocument()) {
-                Wire wire = dc.wire();
-                if (wire == null)
-                    if (waitForIt) {
-                        try {
-                            Thread.sleep(50L);
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
+        try (ExcerptTailer tailer = cq.createTailer()) {
+            for (; ; ) {
+                try (DocumentContext dc = tailer.readingDocument()) {
+                    Wire wire = dc.wire();
+                    if (wire == null)
+                        if (waitForIt) {
+                            try {
+                                Thread.sleep(50L);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                break;
+                            }
+                            continue;
+                        } else {
                             break;
                         }
-                        continue;
-                    } else {
-                        break;
-                    }
 
-                long timestamp = wire.read("ts").int64();
-                ChronicleLogLevel level = wire.read("level").asEnum(ChronicleLogLevel.class);
-                String threadName = wire.read("threadName").text();
-                String loggerName = wire.read("loggerName").text();
-                String message = wire.read("message").text();
-                Throwable th = null;
-                List<Object> argsL = new ArrayList<>();
-                while (wire.hasMore()) {
-                    StringBuilder eventName = new StringBuilder();
-                    ValueIn valueIn = wire.readEventName(eventName);
-                    if ("throwable".contentEquals(eventName)) {
-                        th = valueIn.throwable(false);
-                    } else if ("args".contentEquals(eventName)) {
-                        valueIn.sequence(argsL, (l, vi) -> {
-                            while (vi.hasNextSequenceItem()) {
-                                l.add(vi.object(Object.class));
-                            }
-                        });
-                    } else {
-                        valueIn.skipValue();
+                    long timestamp = wire.read("ts").int64();
+                    ChronicleLogLevel level = wire.read("level").asEnum(ChronicleLogLevel.class);
+                    String threadName = wire.read("threadName").text();
+                    String loggerName = wire.read("loggerName").text();
+                    String message = wire.read("message").text();
+                    Throwable th = null;
+                    List<Object> argsL = new ArrayList<>();
+                    while (wire.hasMore()) {
+                        StringBuilder eventName = new StringBuilder();
+                        ValueIn valueIn = wire.readEventName(eventName);
+                        if ("throwable".contentEquals(eventName)) {
+                            th = valueIn.throwable(false);
+                        } else if ("args".contentEquals(eventName)) {
+                            valueIn.sequence(argsL, (l, vi) -> {
+                                while (vi.hasNextSequenceItem()) {
+                                    l.add(vi.object(Object.class));
+                                }
+                            });
+                        } else {
+                            valueIn.skipValue();
+                        }
                     }
+                    Object[] args = argsL.toArray(new Object[0]);
+                    processor.process(timestamp, level, loggerName, threadName, message, th, args);
                 }
-                Object[] args = argsL.toArray(new Object[0]);
-                processor.process(timestamp, level, loggerName, threadName, message, th, args);
             }
         }
     }

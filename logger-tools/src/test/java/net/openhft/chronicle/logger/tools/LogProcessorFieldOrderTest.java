@@ -20,6 +20,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LogProcessorFieldOrderTest {
+    @org.junit.jupiter.api.AfterEach
+    void drainQueueReleasesBeforeTempDirectoryCleanup() {
+        net.openhft.chronicle.core.io.BackgroundResourceReleaser.releasePendingResources();
+    }
+
     @TempDir
     Path directory;
 
@@ -28,10 +33,12 @@ class LogProcessorFieldOrderTest {
         String path = writeOneEntry("main", "com.acme.Svc", "hello");
 
         List<String> seen = new ArrayList<>();
-        new ChronicleLogReader(path, WireType.BINARY_LIGHT).processLogs(
-                (ts, level, loggerName, threadName, message, th, args) ->
-                        seen.add("logger=" + loggerName + " thread=" + threadName + " message=" + message),
-                false);
+        try (ChronicleLogReader reader = new ChronicleLogReader(path, WireType.BINARY_LIGHT)) {
+            reader.processLogs(
+                    (ts, level, loggerName, threadName, message, th, args) ->
+                            seen.add("logger=" + loggerName + " thread=" + threadName + " message=" + message),
+                    false);
+        }
 
         assertEquals(1, seen.size());
         assertEquals("logger=com.acme.Svc thread=main message=hello", seen.get(0));
@@ -45,7 +52,9 @@ class LogProcessorFieldOrderTest {
         PrintStream original = System.out;
         try {
             System.setOut(new PrintStream(out, true, StandardCharsets.UTF_8.name()));
-            new ChronicleLogReader(path, WireType.BINARY_LIGHT).processLogs(ChronicleLogReader::printf, false);
+            try (ChronicleLogReader reader = new ChronicleLogReader(path, WireType.BINARY_LIGHT)) {
+                reader.processLogs(ChronicleLogReader::printf, false);
+            }
         } finally {
             System.setOut(original);
         }

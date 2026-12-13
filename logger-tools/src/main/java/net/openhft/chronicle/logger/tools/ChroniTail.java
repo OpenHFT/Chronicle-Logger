@@ -51,8 +51,9 @@ public final class ChroniTail {
                     exit(1);
                     return;
                 }
-                ChronicleLogReader reader = new ChronicleLogReader(path, wireType);
-                reader.processLogs(ChronicleLogReader::printf, true);
+                try (ChronicleLogReader reader = new ChronicleLogReader(path, wireType)) {
+                    reader.processLogs(ChronicleLogReader::printf, true);
+                }
 
             } else {
                 System.err.println("\nUsage: ChroniTail [-w <wireType>] <path>");

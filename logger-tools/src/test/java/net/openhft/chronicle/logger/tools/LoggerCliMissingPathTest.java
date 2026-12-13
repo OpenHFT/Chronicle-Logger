@@ -31,6 +31,11 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class LoggerCliMissingPathTest {
 
+    @org.junit.jupiter.api.AfterEach
+    void drainQueueReleasesBeforeTempDirectoryCleanup() {
+        net.openhft.chronicle.core.io.BackgroundResourceReleaser.releasePendingResources();
+    }
+
     @TempDir
     Path tempDir;
 
