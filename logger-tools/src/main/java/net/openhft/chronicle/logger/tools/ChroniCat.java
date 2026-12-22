@@ -5,6 +5,8 @@ package net.openhft.chronicle.logger.tools;
 
 import net.openhft.chronicle.wire.WireType;
 
+import java.util.Locale;
+
 /**
  * Command line tool that prints the contents of a Chronicle log and exits.
  *
@@ -28,7 +30,7 @@ public final class ChroniCat {
                 int i = 0;
                 final WireType wt;
                 if ("-w".equals(args[i])) {
-                    wt = WireType.valueOf(args[++i].trim().toUpperCase());
+                    wt = WireType.valueOf(args[++i].trim().toUpperCase(Locale.ROOT));
                     i++;
                 } else {
                     wt = WireType.BINARY_LIGHT;
