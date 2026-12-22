@@ -3,9 +3,11 @@
  */
 package net.openhft.chronicle.logger.tools;
 
+import net.openhft.chronicle.core.OS;
 import net.openhft.chronicle.logger.ChronicleLogLevel;
 import net.openhft.chronicle.queue.ChronicleQueue;
 import net.openhft.chronicle.queue.ExcerptTailer;
+import net.openhft.chronicle.queue.impl.single.SingleChronicleQueue;
 import net.openhft.chronicle.wire.DocumentContext;
 import net.openhft.chronicle.wire.ValueIn;
 import net.openhft.chronicle.wire.Wire;
@@ -14,6 +16,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.helpers.MessageFormatter;
 
+import java.io.Closeable;
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +28,7 @@ import java.util.Locale;
  * Each entry is parsed and forwarded to a {@link ChronicleLogProcessor}.
  * The reader forms the basis of tools that tail or print Chronicle logs.
  */
-public class ChronicleLogReader {
+public class ChronicleLogReader implements Closeable {
     // Locale.ROOT keeps the ISO calendar and ASCII digits whatever the default locale
     private static final SimpleDateFormat tsFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT);
     private final ChronicleQueue cq;
@@ -42,13 +46,74 @@ public class ChronicleLogReader {
     /**
      * Create a reader for a specific wire type.
      *
-     * @param path     base directory of the Chronicle log storage
+     * @param path     base directory or cycle file of the Chronicle log storage
      * @param wireType wire format to read, must match the writer configuration
      */
     public ChronicleLogReader(
             @NotNull String path,
             @NotNull WireType wireType) {
-        cq = ChronicleQueue.singleBuilder(path).wireType(wireType).build();
+        File target = new File(path);
+        validateInspectionTarget(target, OS.isWindows());
+        SingleChronicleQueue queue;
+        if (OS.isWindows()) {
+            queue = ChronicleQueue.singleBuilder(target).wireType(wireType).build();
+        } else {
+            queue = ChronicleQueue.singleBuilder(target).wireType(wireType).readOnly(true).build();
+        }
+        cq = queue;
+    }
+
+    /**
+     * Validates that {@code target} is an existing, readable Chronicle Queue directory or cycle file
+     * before opening mappings, and refuses read-only targets on Windows where Chronicle Queue cannot
+     * map files read-only.
+     */
+    static void validateInspectionTarget(@NotNull File target, boolean isWindows) {
+        if (!target.exists() || !target.canRead()) {
+            throw new IllegalArgumentException("Chronicle log path does not exist or cannot be read: " + target);
+        }
+        if (target.isFile()) {
+            if (!target.getName().endsWith(SingleChronicleQueue.SUFFIX)) {
+                throw new IllegalArgumentException("Chronicle log file is not a " + SingleChronicleQueue.SUFFIX + " cycle file: " + target);
+            }
+            File parent = target.getParentFile();
+            if (parent != null) {
+                validateQueueFilesReadableAndPlatformSupported(parent, isWindows);
+            } else if (isWindows && !target.canWrite()) {
+                throw new IllegalStateException("Read-only Chronicle Queue inspection is not supported on Windows: " + target);
+            }
+            return;
+        }
+        if (!target.isDirectory()) {
+            throw new IllegalArgumentException("Chronicle log path is neither a directory nor a cycle file: " + target);
+        }
+        validateQueueFilesReadableAndPlatformSupported(target, isWindows);
+    }
+
+    private static void validateQueueFilesReadableAndPlatformSupported(@NotNull File dir, boolean isWindows) {
+        File[] entries = dir.listFiles();
+        if (entries == null) {
+            throw new IllegalArgumentException("Chronicle log directory cannot be listed: " + dir);
+        }
+        boolean hasQueueMember = false;
+        for (File entry : entries) {
+            String name = entry.getName();
+            if (name.endsWith(SingleChronicleQueue.SUFFIX) || name.endsWith(".cq4t")) {
+                hasQueueMember = true;
+                if (!entry.canRead()) {
+                    throw new IllegalArgumentException("Chronicle queue member cannot be read: " + entry);
+                }
+                if (isWindows && !entry.canWrite()) {
+                    throw new IllegalStateException("Read-only Chronicle Queue inspection is not supported on Windows: " + entry);
+                }
+            }
+        }
+        if (!hasQueueMember) {
+            throw new IllegalArgumentException("Directory contains no Chronicle Queue files: " + dir);
+        }
+        if (isWindows && !dir.canWrite()) {
+            throw new IllegalStateException("Read-only Chronicle Queue inspection is not supported on Windows: " + dir);
+        }
     }
 
     /**
@@ -134,5 +199,10 @@ public class ChronicleLogReader {
                 processor.process(timestamp, level, loggerName, threadName, message, th, args);
             }
         }
+    }
+
+    @Override
+    public void close() {
+        cq.close();
     }
 }
