@@ -10,7 +10,8 @@ import java.util.Locale;
 import java.util.function.IntConsumer;
 
 /**
- * Command line tool that tails a Chronicle log and prints.
+ * Command line tool that prints the contents of a Chronicle log and then waits for new entries,
+ * like {@code tail -f}.
  *
  * <p>Usage: {@code ChroniTail [-w <wireType>] <path>}.</p>
  */

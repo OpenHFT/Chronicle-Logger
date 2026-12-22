@@ -371,7 +371,6 @@ mvn exec:java -Dexec.mainClass="net.openhft.chronicle.logger.tools.ChroniTail" -
 
 Supply exactly one queue path, optionally preceded by `-w` and its wire type. An incomplete option or an extra argument prints usage.
 
-
 * We also provide generic interface to interact with logs, `net.openhft.chronicle.logger.tools.ChronicleLogReader`, allowing arbitrary operations with decoded log lines.
 Please refer to javadocs.
 
