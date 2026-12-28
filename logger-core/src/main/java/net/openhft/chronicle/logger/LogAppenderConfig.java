@@ -3,6 +3,7 @@
  */
 package net.openhft.chronicle.logger;
 
+import net.openhft.chronicle.core.Jvm;
 import net.openhft.chronicle.queue.ChronicleQueue;
 import net.openhft.chronicle.queue.RollCycles;
 import net.openhft.chronicle.queue.impl.single.SingleChronicleQueueBuilder;
@@ -12,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.beans.PropertyDescriptor;
 import java.lang.reflect.Method;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
@@ -29,13 +31,16 @@ public class LogAppenderConfig {
             "rollCycle"
     };
 
-    /** Size in bytes of each queue data block. */
+    /** Size in bytes of each queue data block; zero or less keeps the queue builder default. */
     private int blockSize;
 
-    /** Capacity in bytes of the queue write buffer. */
+    /** Capacity in bytes of the queue write buffer; zero or less keeps the queue builder default. */
     private long bufferCapacity;
 
-    /** Name of the {@link RollCycles} to use when rolling files. */
+    /**
+     * Name of a roll cycle registered with {@link RollCycles#all()}, ignoring case.
+     * {@code null} keeps the queue builder default.
+     */
     private String rollCycle;
 
     public LogAppenderConfig() {
@@ -72,18 +77,28 @@ public class LogAppenderConfig {
     /**
      * Builds a queue at {@code path} using this configuration.
      *
+     * <p>A {@code blockSize} or {@code bufferCapacity} of zero or less, and a
+     * {@code null} roll cycle, leave the {@link SingleChronicleQueueBuilder}
+     * default in place. Wire type and roll cycle names ignore case in every
+     * locale.</p>
+     *
      * @param path directory for the queue
-     * @param wireType name of the wire format or {@code null} for binary
+     * @param wireType name of the {@link WireType}, ignoring case, or {@code null} for {@link WireType#BINARY_LIGHT}
      * @return the configured queue
+     * @throws IllegalArgumentException if {@code wireType} or the roll cycle does not name a registered value
      */
     public ChronicleQueue build(String path, String wireType) {
-        WireType wireTypeEnum = wireType != null ? WireType.valueOf(wireType.toUpperCase()) : WireType.BINARY_LIGHT;
+        WireType wireTypeEnum = wireType != null
+                ? WireType.valueOf(wireType.trim().toUpperCase(Locale.ROOT))
+                : WireType.BINARY_LIGHT;
         SingleChronicleQueueBuilder builder = ChronicleQueue.singleBuilder(path)
-                .wireType(wireTypeEnum)
-                .blockSize(blockSize)
-                .bufferCapacity(bufferCapacity);
+                .wireType(wireTypeEnum);
+        if (blockSize > 0)
+            builder.blockSize(blockSize);
+        if (bufferCapacity > 0)
+            builder.bufferCapacity(bufferCapacity);
         if (rollCycle != null)
-            builder.rollCycle(RollCycles.valueOf(rollCycle));
+            builder.rollCycle(RollCycles.valueOfEnum(rollCycle.trim().toUpperCase(Locale.ROOT)));
         return builder.build();
     }
 
@@ -107,7 +122,10 @@ public class LogAppenderConfig {
     }
 
     /**
-     * Sets a single property by reflection. Unknown properties are ignored.
+     * Sets a single property by reflection. Leading and trailing whitespace is ignored for numeric
+     * and boolean values. Boolean values accept {@code true/t/yes/y/on/1} and
+     * {@code false/f/no/n/off/0} (case-insensitive); unrecognised boolean or malformed numeric
+     * values emit a warning and keep the prior value. Unknown properties are ignored.
      */
     public void setProperty(@NotNull final String propName, final String propValue) {
         try {
@@ -119,20 +137,49 @@ public class LogAppenderConfig {
                 return;
             }
             if (type == int.class) {
-                method.invoke(this, Integer.parseInt(propValue));
+                method.invoke(this, Integer.parseInt(propValue.trim()));
 
             } else if (type == long.class) {
-                method.invoke(this, Long.parseLong(propValue));
+                method.invoke(this, Long.parseLong(propValue.trim()));
 
             } else if (type == boolean.class) {
-                method.invoke(this, Boolean.parseBoolean(propValue));
+                final Boolean parsed = parseBooleanValue(propValue);
+                if (parsed == null) {
+                    Jvm.warn().on(getClass(), "Unable to parse boolean property '" + propName
+                            + "'='" + propValue + "'; keeping default");
+                    return;
+                }
+                method.invoke(this, parsed);
 
             } else if (type == String.class) {
                 method.invoke(this, propValue);
             }
         } catch (Exception e) {
-            System.err.printf("Unable to set property '%s' to '%s': %s%n",
-                    propName, propValue, e.getMessage());
+            Jvm.warn().on(getClass(), "Unable to set property '" + propName
+                    + "' to '" + propValue + "': " + e.getMessage());
+        }
+    }
+
+    @Nullable
+    static Boolean parseBooleanValue(@NotNull final String propValue) {
+        final String normalized = propValue.trim().toLowerCase(Locale.ROOT);
+        switch (normalized) {
+            case "true":
+            case "t":
+            case "yes":
+            case "y":
+            case "on":
+            case "1":
+                return Boolean.TRUE;
+            case "false":
+            case "f":
+            case "no":
+            case "n":
+            case "off":
+            case "0":
+                return Boolean.FALSE;
+            default:
+                return null;
         }
     }
 }
