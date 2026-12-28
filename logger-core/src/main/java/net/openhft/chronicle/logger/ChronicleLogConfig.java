@@ -4,14 +4,12 @@
 package net.openhft.chronicle.logger;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -51,7 +49,6 @@ public class ChronicleLogConfig {
     private static final String KEY_PREFIX = "chronicle.logger.";
     private static final String KEY_PREFIX_ROOT = "chronicle.logger.root.";
     private static final String KEY_CFG_PREFIX = "chronicle.logger.root.cfg.";
-    private static final String PLACEHOLDER_PID = "${pid}";
 
     private static final List<String> DEFAULT_CFG_LOCATIONS = Arrays.asList(
             "chronicle-logger.properties",
@@ -176,45 +173,12 @@ public class ChronicleLogConfig {
     }
 
     private static Properties interpolate(final Properties props) {
-        int amended;
-        do {
-            amended = 0;
-            for (Map.Entry<Object, Object> entries : props.entrySet()) {
-                String val = props.getProperty((String) entries.getKey());
-                val = val.replace(PLACEHOLDER_PID, PID);
-
-                int startIndex;
-                int endIndex = 0;
-
-                do {
-                    startIndex = val.indexOf(PLACEHOLDER_START, endIndex);
-                    if (startIndex != -1) {
-                        endIndex = val.indexOf(PLACEHOLDER_END, startIndex);
-                        if (endIndex != -1) {
-                            String envKey = val.substring(startIndex + 2, endIndex);
-                            String newVal = null;
-                            if (props.containsKey(envKey)) {
-                                newVal = props.getProperty(envKey);
-
-                            } else if (System.getProperties().containsKey(envKey)) {
-                                newVal = System.getProperties().getProperty(envKey);
-                            }
-
-                            if (newVal != null) {
-                                val = val.replace(PLACEHOLDER_START + envKey + PLACEHOLDER_END, newVal);
-                                endIndex += newVal.length() - envKey.length() + 3;
-
-                                amended++;
-                            }
-                        }
-                    }
-                } while (startIndex != -1 && endIndex != -1 && endIndex < val.length());
-
-                entries.setValue(val);
-            }
-        } while (amended > 0);
-
-        return props;
+        PlaceholderResolver resolver = new PlaceholderResolver(props, PID);
+        Properties resolved = new Properties();
+        for (String name : props.stringPropertyNames()) {
+            resolved.setProperty(name, resolver.resolve(name));
+        }
+        return resolved;
     }
 
     private static LogAppenderConfig loadAppenderConfig(final Properties properties) {
