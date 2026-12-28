@@ -5,7 +5,9 @@ package net.openhft.chronicle.logger.tools;
 
 import net.openhft.chronicle.wire.WireType;
 
+import java.io.File;
 import java.util.Locale;
+import java.util.function.IntConsumer;
 
 /**
  * Command line tool that tails a Chronicle log and prints
@@ -16,11 +18,16 @@ import java.util.Locale;
  */
 public final class ChroniTail {
 
+    static volatile IntConsumer exitHandler = System::exit;
+
     private ChroniTail() {
     }
 
     /**
      * Tail the log specified on the command line.
+     * <p>
+     * Missing or unreadable queue paths are reported to {@link System#err} and terminate
+     * with exit status {@code 1} via {@link #exit(int)} without creating directories.
      *
      * @param args command line options
      *             <ul>
@@ -37,7 +44,14 @@ public final class ChroniTail {
                 WireType wireType = hasWireType
                         ? WireType.valueOf(args[1].trim().toUpperCase(Locale.ROOT))
                         : WireType.BINARY_LIGHT;
-                ChronicleLogReader reader = new ChronicleLogReader(args[pathIndex].trim(), wireType);
+                String path = args[pathIndex].trim();
+                File logPath = new File(path);
+                if (!logPath.exists() || !logPath.canRead()) {
+                    System.err.println("Chronicle log path does not exist or cannot be read: " + logPath);
+                    exit(1);
+                    return;
+                }
+                ChronicleLogReader reader = new ChronicleLogReader(path, wireType);
                 reader.processLogs(ChronicleLogReader::printf, true);
 
             } else {
@@ -48,5 +62,14 @@ public final class ChroniTail {
         } catch (Exception e) {
             e.printStackTrace(System.err);
         }
+    }
+
+    /**
+     * Package-overridable termination seam for CLI exit status handling.
+     *
+     * @param status process exit code
+     */
+    static void exit(int status) {
+        exitHandler.accept(status);
     }
 }
