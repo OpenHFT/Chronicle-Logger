@@ -255,6 +255,6 @@ public class ChronicleLogConfig {
 
     public ChronicleLogLevel getLevel(final String loggerName, ChronicleLogLevel defVal) {
         String prop = getString(loggerName, KEY_LEVEL);
-        return (prop != null) ? ChronicleLogLevel.fromStringLevel(prop) : defVal;
+        return (prop != null) ? ChronicleLogLevel.fromStringLevel(prop.trim()) : defVal;
     }
 }
